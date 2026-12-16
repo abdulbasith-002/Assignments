@@ -1,0 +1,111 @@
+`timescale 1ns / 1ps
+
+module tb_ram_32;
+
+    reg clk;
+
+    // Port A - Write
+    reg write_en;
+    reg [7:0] write_addr;
+    reg [31:0] write_data;
+
+    // Port B - Read
+    reg read_en;
+    reg [7:0] read_addr;
+    wire [31:0] read_data;
+
+    reg [31:0] expected_data;
+
+    integer i;
+    integer errors;
+
+    // RAM module instantiation
+    ram_top DUT (
+        .clk(clk),
+
+        .write_en(write_en),
+        .write_addr(write_addr),
+        .write_data(write_data),
+
+        .read_en(read_en),
+        .read_addr(read_addr),
+        .read_data(read_data)
+    );
+
+    // Clock generation (10 ns)
+    initial begin
+        clk = 0;
+        forever #5 clk = ~clk;
+    end
+
+    initial begin
+
+        // Initial values
+        write_en = 0;
+        read_en = 0;
+
+        write_addr = 0;
+        write_data = 0;
+        read_addr = 0;
+
+        expected_data = 0;
+        errors = 0;
+        // STEP 1: WRITE ALL 256 LOCATION
+        for (i = 0; i < 256; i = i + 1)
+        begin
+            @(negedge clk);
+
+            write_en = 1;
+            write_addr = i;
+            write_data = i;
+        end
+
+        // Complete final write
+        @(negedge clk);
+        write_en = 0;
+        // STEP 2: READ ALL 256 LOCATIONS
+        read_en = 1;
+
+        for (i = 0; i < 256; i = i + 1)
+        begin
+            @(negedge clk);
+
+            read_addr = i;
+            expected_data = i;
+
+            // Wait for synchronous RAM read
+            @(posedge clk);
+            #1;
+
+            // STEP 3: CHECK DATA
+
+            if (read_data !== expected_data)
+            begin
+                errors = errors + 1;
+            end
+        end
+
+        @(negedge clk);
+        read_en = 0;
+
+        // FINAL TEST REPORT
+
+        $display("================================");
+        $display("       MEMORY TEST COMPLETE");
+        $display("================================");
+
+        $display("Addresses tested : %0d", 256);
+        $display("Errors           : %0d", errors);
+
+        if (errors == 0)
+            $display("RESULT           : PASS");
+        else
+            $display("RESULT           : FAIL");
+
+        $display("================================");
+
+        $finish;
+
+    end
+
+endmodule
